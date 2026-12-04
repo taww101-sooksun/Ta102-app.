@@ -86,6 +86,7 @@ if not tracks:
 tracks_json = json.dumps(tracks, ensure_ascii=False)
 track_count = len(tracks)
 logo_html = f"<img src='{logo_uri}' alt='Logo'>" if logo_uri else "<div class='logo-fallback'>logo1.jpg</div>"
+bg_logo_html = f"<div class='bg-logo-watermark' id='bgLogo' style=\"background-image: url('{logo_uri}');\"></div>" if logo_uri else ""
 
 html_code = f"""
 <!DOCTYPE html>
@@ -111,13 +112,29 @@ html_code = f"""
     color: #ffffff;
   }}
 
-  /* พื้นหลังอวกาศ + ขอบโลกเรืองแสงด้านล่าง */
+  /* โลโก้โปร่งแสงเต็มจอเป็นพื้นหลัง */
+  .bg-logo-watermark {{
+    position: fixed;
+    inset: -5%;
+    width: 110%;
+    height: 110%;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.16;
+    filter: saturate(1.4) blur(1px);
+    z-index: 0;
+    pointer-events: none;
+    transition: transform 0.08s ease-out, opacity 0.08s ease-out;
+  }}
+
+  /* พื้นหลังกลุ่มดาว 3 มิติวิ่งทับด้านบนโลโก้โปร่งแสง */
   canvas#spaceBg {{
     position: fixed;
     inset: 0;
     width: 100vw;
     height: 100vh;
-    z-index: 0;
+    z-index: 1;
+    pointer-events: none;
   }}
 
   .planet-horizon {{
@@ -128,7 +145,7 @@ html_code = f"""
     width: 150vw;
     height: 38vh;
     border-radius: 50%;
-    background: radial-gradient(ellipse at 50% 10%, #1e40af 0%, #091336 45%, #020410 80%);
+    background: radial-gradient(ellipse at 50% 10%, rgba(30, 64, 175, 0.85) 0%, rgba(9, 19, 54, 0.9) 45%, #020410 80%);
     box-shadow: 0 -10px 45px rgba(0, 220, 255, 0.55), inset 0 6px 25px rgba(120, 240, 255, 0.7);
     border-top: 2px solid rgba(150, 245, 255, 0.85);
     z-index: 1;
@@ -159,6 +176,7 @@ html_code = f"""
   .brand-box {{
     flex: 1.25;
     background: rgba(6, 12, 32, 0.65);
+    backdrop-filter: blur(6px);
     border: 1px solid rgba(0, 240, 255, 0.55);
     box-shadow: 0 0 14px rgba(0, 240, 255, 0.25), inset 0 0 12px rgba(139, 92, 246, 0.2);
     clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
@@ -190,6 +208,7 @@ html_code = f"""
   .status-box {{
     flex: 1;
     background: rgba(6, 12, 32, 0.65);
+    backdrop-filter: blur(6px);
     border: 1px solid rgba(236, 72, 153, 0.55);
     box-shadow: 0 0 14px rgba(236, 72, 153, 0.2);
     clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
@@ -216,14 +235,19 @@ html_code = f"""
     border-radius: 50%;
     flex-shrink: 0;
   }}
-  .dot-green {{ background: #39ff14; box-shadow: 0 0 6px #39ff14; }}
+  .dot-green {{ background: #39ff14; box-shadow: 0 0 6px #39ff14; animation: pulseDot 1.2s infinite; }}
   .dot-yellow {{ background: #facc15; box-shadow: 0 0 6px #facc15; }}
   .dot-cyan {{ background: #00f0ff; box-shadow: 0 0 6px #00f0ff; }}
 
-  /* 2. กราฟแท่งสีรุ้งด้านบน */
+  @keyframes pulseDot {{
+    0%, 100% {{ opacity: 1; transform: scale(1); }}
+    50% {{ opacity: 0.4; transform: scale(0.8); }}
+  }}
+
+  /* 2. กราฟแท่งสีรุ้งด้านบนแบบเด้งพุ่งต่างระดับ */
   .top-viz-wrap {{
     width: 100%;
-    height: 62px;
+    height: 70px;
     margin: 2px 0;
   }}
 
@@ -243,7 +267,8 @@ html_code = f"""
   }}
 
   .hud-card {{
-    background: rgba(5, 10, 28, 0.72);
+    background: rgba(5, 10, 28, 0.7);
+    backdrop-filter: blur(6px);
     border-radius: 12px;
     padding: 8px 6px;
     text-align: center;
@@ -293,20 +318,20 @@ html_code = f"""
     align-items: flex-end;
     justify-content: center;
     gap: 2px;
-    height: 18px;
+    height: 20px;
     width: 100%;
   }}
 
   .mini-bar {{
     width: 4px;
     border-radius: 2px;
-    transition: height 0.06s ease;
+    transition: height 0.05s ease;
   }}
 
   .hud-bass .mini-bar {{ background: #00f0ff; box-shadow: 0 0 4px #00f0ff; }}
   .hud-treble .mini-bar {{ background: #ec4899; box-shadow: 0 0 4px #ec4899; }}
 
-  /* แกนกลางโลโก้ + กราฟวงกลม */
+  /* แกนกลางโลโก้ + กราฟวงกลม + แรงกระดุ๊กกระดิ๊ก */
   .core-stage {{
     position: relative;
     width: 100%;
@@ -320,20 +345,34 @@ html_code = f"""
 
   canvas#radialViz {{
     position: absolute;
-    inset: -14%;
-    width: 128%;
-    height: 128%;
+    inset: -16%;
+    width: 132%;
+    height: 132%;
     pointer-events: none;
+  }}
+
+  .logo-float-wrap {{
+    width: 66%;
+    height: 66%;
+    animation: floatLogo 3.2s ease-in-out infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+
+  @keyframes floatLogo {{
+    0%, 100% {{ transform: translateY(0px); }}
+    50% {{ transform: translateY(-7px); }}
   }}
 
   .logo-portal {{
     position: relative;
-    width: 66%;
-    height: 66%;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
     padding: 4px;
     background: conic-gradient(from 0deg, #00f0ff, #7c3aed, #ec4899, #facc15, #39ff14, #00f0ff);
-    box-shadow: 0 0 24px rgba(0, 240, 255, 0.55);
+    box-shadow: 0 0 26px rgba(0, 240, 255, 0.6);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -358,34 +397,47 @@ html_code = f"""
     object-fit: cover;
   }}
 
-  /* 4. ชื่อเพลง + เส้นคั่นนีออน */
+  /* 4. ชื่อเพลงแบบตัวหนังสือวิ่ง (Marquee) */
   .track-banner {{
     border-top: 1px solid rgba(0, 240, 255, 0.45);
     border-bottom: 1px solid rgba(236, 72, 153, 0.45);
-    background: linear-gradient(90deg, rgba(0,240,255,0.05), rgba(124,58,237,0.12), rgba(236,72,153,0.05));
-    padding: 7px 10px;
-    text-align: center;
+    background: linear-gradient(90deg, rgba(0,240,255,0.06), rgba(124,58,237,0.16), rgba(236,72,153,0.06));
+    padding: 7px 0;
+    overflow: hidden;
+    position: relative;
   }}
 
-  .track-title {{
+  .marquee-box {{
+    width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }}
+
+  .marquee-text {{
+    display: inline-block;
+    padding-left: 100%;
+    animation: marqueeScroll 12s linear infinite;
     font-size: 16px;
     font-weight: 800;
     font-style: italic;
     color: #ffffff;
-    text-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-shadow: 0 0 12px rgba(0, 240, 255, 0.85);
+  }}
+
+  @keyframes marqueeScroll {{
+    0% {{ transform: translateX(0); }}
+    100% {{ transform: translateX(-100%); }}
   }}
 
   .track-sub {{
-    font-size: 9.5px;
-    letter-spacing: 2px;
+    text-align: center;
+    font-size: 9px;
+    letter-spacing: 2.2px;
     color: #bae6fd;
     margin-top: 2px;
   }}
 
-  /* 5. ปุ่มควบคุมวงกลมเรืองแสง */
+  /* 5. ปุ่มควบคุม SVG นีออนคมกริบ */
   .controls {{
     display: flex;
     justify-content: center;
@@ -398,16 +450,18 @@ html_code = f"""
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: rgba(8, 14, 34, 0.8);
+    background: rgba(8, 14, 34, 0.82);
     border: 1.5px solid rgba(0, 240, 255, 0.65);
     color: #ffffff;
-    font-size: 14px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+    transition: transform 0.12s ease;
   }}
+
+  .c-btn:active {{ transform: scale(0.92); }}
 
   .c-btn.pink {{
     border-color: rgba(236, 72, 153, 0.75);
@@ -418,22 +472,35 @@ html_code = f"""
     background: rgba(57, 255, 20, 0.2);
     border-color: #39ff14;
     color: #39ff14;
-    box-shadow: 0 0 14px rgba(57, 255, 20, 0.6);
+    box-shadow: 0 0 14px rgba(57, 255, 20, 0.65);
   }}
 
   .c-play {{
-    width: 56px;
-    height: 56px;
+    width: 58px;
+    height: 58px;
     border-radius: 50%;
-    background: rgba(6, 12, 30, 0.9);
+    background: radial-gradient(circle, rgba(16, 28, 64, 0.95), rgba(6, 12, 30, 0.95));
     border: 2.5px solid #00f0ff;
     color: #ffffff;
-    font-size: 22px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 20px rgba(0, 240, 255, 0.65), 0 0 10px rgba(236, 72, 153, 0.5) inset;
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.7), 0 0 12px rgba(236, 72, 153, 0.55) inset;
+    transition: transform 0.12s ease;
+  }}
+
+  .c-play:active {{ transform: scale(0.93); }}
+
+  .c-btn svg, .c-play svg {{
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }}
+
+  .c-play svg {{
+    width: 24px;
+    height: 24px;
   }}
 
   /* 6. แถบเวลา */
@@ -469,17 +536,24 @@ html_code = f"""
     font-variant-numeric: tabular-nums;
   }}
 
-  /* 7. แถบล่าง: สโลแกน + ปุ่ม SONG LIST / FULL SCREEN */
+  /* 7. แถบสโลแกนวิ่ง + ปุ่มล่าง */
   .motto-bar {{
     background: rgba(6, 12, 32, 0.72);
     border: 1px solid rgba(139, 92, 246, 0.55);
     border-radius: 999px;
-    padding: 5px 12px;
-    text-align: center;
+    padding: 5px 10px;
+    overflow: hidden;
+    white-space: nowrap;
+  }}
+
+  .motto-scroll {{
+    display: inline-block;
+    padding-left: 100%;
+    animation: marqueeScroll 15s linear infinite;
     font-size: 10px;
     font-style: italic;
     color: #e0f2fe;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.8px;
   }}
 
   .footer-btns {{
@@ -500,6 +574,9 @@ html_code = f"""
     border-radius: 999px;
     cursor: pointer;
     box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }}
 
   .f-btn.right {{
@@ -507,7 +584,7 @@ html_code = f"""
     box-shadow: 0 0 12px rgba(236, 72, 153, 0.35);
   }}
 
-  /* หน้าต่างป๊อปอัป SONG LIST + EQ (เปิดเมื่อกดปุ่ม ไม่รกจอหลัก) */
+  /* ป๊อปอัป SONG LIST + EQ */
   .modal-bg {{
     display: none;
     position: fixed;
@@ -520,9 +597,7 @@ html_code = f"""
     padding: 16px;
   }}
 
-  .modal-bg.open {{
-    display: flex;
-  }}
+  .modal-bg.open {{ display: flex; }}
 
   .modal-card {{
     width: 100%;
@@ -610,6 +685,7 @@ html_code = f"""
 </head>
 <body>
 
+{bg_logo_html}
 <canvas id="spaceBg"></canvas>
 <div class="planet-horizon"></div>
 
@@ -627,12 +703,12 @@ html_code = f"""
     </div>
   </div>
 
-  <!-- 2. กราฟสีรุ้งด้านบน -->
+  <!-- 2. กราฟแท่งสีรุ้งเด้งพุ่งต่างระดับ + Peak Cap -->
   <div class="top-viz-wrap">
     <canvas id="topViz"></canvas>
   </div>
 
-  <!-- 3. โซนกลาง: BASS | โลโก้+วงแหวนกราฟ | TREBLE -->
+  <!-- 3. โซนกลาง: BASS | โลโก้กระดุ๊กกระดิ๊ก+วงแหวนกราฟ | TREBLE -->
   <div class="center-grid">
     <div class="hud-card hud-bass">
       <div class="hud-label">BASS ENERGY</div>
@@ -642,9 +718,11 @@ html_code = f"""
 
     <div class="core-stage">
       <canvas id="radialViz"></canvas>
-      <div class="logo-portal" id="logoPortal">
-        <div class="logo-inner">
-          {logo_html}
+      <div class="logo-float-wrap">
+        <div class="logo-portal" id="logoPortal">
+          <div class="logo-inner">
+            {logo_html}
+          </div>
         </div>
       </div>
     </div>
@@ -656,20 +734,34 @@ html_code = f"""
     </div>
   </div>
 
-  <!-- 4. ชื่อเพลง -->
+  <!-- 4. ชื่อเพลงแบบตัวหนังสือวิ่ง -->
   <div class="track-banner">
-    <div class="track-title" id="trackTitle">🎵 กำลังเตรียมเพลง...</div>
+    <div class="marquee-box">
+      <div class="marquee-text" id="trackTitle">♪ กำลังเตรียมเพลง...</div>
+    </div>
     <div class="track-sub">SYNAPSE MUSIC STUDIO • AUTO-PLAY</div>
   </div>
 
-  <!-- 5. ปุ่มควบคุม -->
+  <!-- 5. ปุ่มควบคุม SVG นีออน -->
   <div class="controls">
-    <button class="c-btn" id="prevBtn" title="เพลงก่อนหน้า">⏮</button>
-    <button class="c-btn" id="restartBtn" title="เริ่มเพลงใหม่">↺</button>
-    <button class="c-play" id="playBtn" title="เล่น/หยุด">▶</button>
-    <button class="c-btn pink" id="nextBtn" title="เพลงถัดไป">⏭</button>
-    <button class="c-btn pink" id="shuffleBtn" title="สุ่มเพลง">🔀</button>
-    <button class="c-btn pink" id="loopBtn" title="วนซ้ำ">🔁</button>
+    <button class="c-btn" id="prevBtn" title="เพลงก่อนหน้า">
+      <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+    </button>
+    <button class="c-btn" id="restartBtn" title="เริ่มเพลงใหม่">
+      <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+    </button>
+    <button class="c-play" id="playBtn" title="เล่น/หยุด">
+      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="c-btn pink" id="nextBtn" title="เพลงถัดไป">
+      <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+    </button>
+    <button class="c-btn pink" id="shuffleBtn" title="สุ่มเพลง">
+      <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+    </button>
+    <button class="c-btn pink" id="loopBtn" title="วนซ้ำ">
+      <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+    </button>
   </div>
 
   <!-- 6. แถบเวลา -->
@@ -681,11 +773,13 @@ html_code = f"""
     </div>
   </div>
 
-  <!-- 7. แถบล่าง -->
-  <div class="motto-bar">Feel the Music • Heal Your Mind • Live in Harmony</div>
+  <!-- 7. แถบสโลแกนวิ่ง + ปุ่มล่าง -->
+  <div class="motto-bar">
+    <div class="motto-scroll">อยู่นิ่งๆ ไม่เจ็บตัว • Feel the Music • Heal Your Mind • Live in Harmony • SYNAPSE NEON MUSIC STUDIO</div>
+  </div>
 
   <div class="footer-btns">
-    <button class="f-btn" id="openListBtn">🎵 SONG LIST</button>
+    <button class="f-btn" id="openListBtn">♫ SONG LIST</button>
     <button class="f-btn right" id="fullScreenBtn">⛶ FULL SCREEN</button>
   </div>
 
@@ -696,7 +790,7 @@ html_code = f"""
 <div class="modal-bg" id="listModal">
   <div class="modal-card">
     <div class="modal-head">
-      <span>🎵 SONG LIST & AUDIO EQ</span>
+      <span>♫ SONG LIST & AUDIO EQ</span>
       <button class="close-btn" id="closeListBtn">ปิด ✕</button>
     </div>
     <div class="eq-row">
@@ -712,12 +806,14 @@ html_code = f"""
 <script>
   const tracks = {tracks_json};
   const audio = document.getElementById('audioEl');
+  const bgLogo = document.getElementById('bgLogo');
   const logoPortal = document.getElementById('logoPortal');
   const trackTitle = document.getElementById('trackTitle');
   const seekBar = document.getElementById('seekBar');
   const curTimeEl = document.getElementById('curTime');
   const durTimeEl = document.getElementById('durTime');
   const playBtn = document.getElementById('playBtn');
+  const playIcon = document.getElementById('playIcon');
   const prevBtn = document.getElementById('prevBtn');
   const nextBtn = document.getElementById('nextBtn');
   const restartBtn = document.getElementById('restartBtn');
@@ -743,7 +839,9 @@ html_code = f"""
   const radialCanvas = document.getElementById('radialViz');
   const rCtx = radialCanvas.getContext('2d');
 
-  // สร้างแท่ง Mini Bar ในกล่อง BASS / TREBLE
+  const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+  const PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
   const bassMiniBars = [], trebleMiniBars = [];
   for (let i = 0; i < 8; i++) {{
     const b = document.createElement('div');
@@ -764,9 +862,15 @@ html_code = f"""
   let isSeeking = false;
   let audioCtx = null, sourceNode = null, bassFilter = null, midFilter = null, trebleFilter = null, compressor = null, analyser = null, dataArray = null;
 
+  // ตัวแปรสำหรับ Peak Cap และ Bass Shockwave
+  const topPeaks = new Array(48).fill(0);
+  const shockwaves = [];
+  let lastBassPeak = 0;
+  let frameTick = 0;
+
   // ดวงดาวอวกาศ 3 มิติ
   const stars = [];
-  for (let i = 0; i < 120; i++) {{
+  for (let i = 0; i < 130; i++) {{
     stars.push({{
       x: (Math.random() - 0.5) * 1200,
       y: (Math.random() - 0.5) * 1200,
@@ -824,7 +928,7 @@ html_code = f"""
 
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.78;
+    analyser.smoothingTimeConstant = 0.60; // ลดความหน่วงให้กราฟเด้งไวขึ้น
     dataArray = new Uint8Array(analyser.frequencyBinCount);
 
     sourceNode.connect(bassFilter);
@@ -861,7 +965,7 @@ html_code = f"""
     const t = tracks[currentIndex];
     audio.crossOrigin = "anonymous";
     audio.src = t.src;
-    trackTitle.textContent = `🎵 ${{t.name}}`;
+    trackTitle.textContent = `♪ ${{t.name}}  •  SYNAPSE NEON MUSIC STUDIO`;
     seekBar.value = 0;
     curTimeEl.textContent = '00:00';
     durTimeEl.textContent = '00:00';
@@ -869,7 +973,7 @@ html_code = f"""
 
     if (autoPlay) {{
       initAudioEngine();
-      audio.play().catch(() => {{ playBtn.textContent = '▶'; }});
+      audio.play().catch(() => {{ playIcon.innerHTML = PLAY_SVG; }});
     }}
   }}
 
@@ -903,8 +1007,8 @@ html_code = f"""
     loopBtn.classList.toggle('active', audio.loop);
   }});
 
-  audio.addEventListener('play', () => playBtn.textContent = '⏸');
-  audio.addEventListener('pause', () => playBtn.textContent = '▶');
+  audio.addEventListener('play', () => playIcon.innerHTML = PAUSE_SVG);
+  audio.addEventListener('pause', () => playIcon.innerHTML = PLAY_SVG);
   audio.addEventListener('ended', () => {{ if (!audio.loop) nextTrack(); }});
 
   audio.addEventListener('loadedmetadata', () => {{
@@ -920,7 +1024,6 @@ html_code = f"""
   seekBar.addEventListener('input', () => {{ isSeeking = true; curTimeEl.textContent = fmt(seekBar.value); }});
   seekBar.addEventListener('change', () => {{ audio.currentTime = seekBar.value; isSeeking = false; }});
 
-  // ปุ่มเปิด-ปิด SONG LIST และ FULL SCREEN
   openListBtn.addEventListener('click', () => listModal.classList.add('open'));
   closeListBtn.addEventListener('click', () => listModal.classList.remove('open'));
   fullScreenBtn.addEventListener('click', () => {{
@@ -947,45 +1050,53 @@ html_code = f"""
 
   function animate() {{
     requestAnimationFrame(animate);
+    frameTick += 0.08;
 
     let bassVal = 0, trebleVal = 0;
     if (analyser) {{
       analyser.getByteFrequencyData(dataArray);
       let bSum = 0, tSum = 0;
-      for (let i = 0; i < 8; i++) bSum += dataArray[i];
-      for (let i = 28; i < 56; i++) tSum += dataArray[i];
-      bassVal = (bSum / 8) / 255;
-      trebleVal = (tSum / 28) / 255;
+      for (let i = 0; i < 6; i++) bSum += dataArray[i];
+      for (let i = 28; i < 60; i++) tSum += dataArray[i];
+      bassVal = (bSum / 6) / 255;
+      trebleVal = (tSum / 32) / 255;
     }}
 
-    // อัปเดตตัวเลขและแท่ง BASS / TREBLE จริง
+    // ปล่อยคลื่น Shockwave เมื่อเบสกระแทกหนัก
+    if (bassVal > 0.72 && bassVal - lastBassPeak > 0.08) {{
+      shockwaves.push({{ r: 0.30, alpha: 0.85 }});
+    }}
+    lastBassPeak = bassVal;
+
+    // อัปเดตตัวเลขและแท่ง BASS / TREBLE
     const bScore = Math.min(100, Math.round(bassVal * 100));
     const tScore = Math.min(100, Math.round(trebleVal * 100));
     bassNum.textContent = String(bScore).padStart(3, '0');
     trebleNum.textContent = String(tScore).padStart(3, '0');
 
     for (let i = 0; i < 8; i++) {{
-      const bv = analyser ? (dataArray[i] / 255) : 0.08;
-      const tv = analyser ? (dataArray[28 + i * 3] / 255) : 0.08;
-      bassMiniBars[i].style.height = `${{Math.max(3, bv * 18)}}px`;
-      trebleMiniBars[i].style.height = `${{Math.max(3, tv * 18)}}px`;
+      const bv = analyser ? Math.pow(dataArray[i] / 255, 1.8) : 0.08;
+      const tv = analyser ? Math.pow(dataArray[26 + i * 4] / 255, 1.5) : 0.08;
+      bassMiniBars[i].style.height = `${{Math.max(3, bv * 20)}}px`;
+      trebleMiniBars[i].style.height = `${{Math.max(3, tv * 20)}}px`;
     }}
 
-    // ขับโลโก้ให้เด้งตามเบส
-    logoPortal.style.transform = `scale(${{(1 + bassVal * 0.1).toFixed(3)}})`;
+    // โลโก้ตรงกลางกระดุ๊กกระดิ๊ก (ขยาย + เอียงเบาๆ ตามจังหวะเบส)
+    const wiggleAngle = Math.sin(frameTick * 1.6) * (1.5 + bassVal * 5.5);
+    const logoScale = 1 + Math.pow(bassVal, 1.5) * 0.14;
+    logoPortal.style.transform = `scale(${{logoScale.toFixed(3)}}) rotate(${{wiggleAngle.toFixed(2)}}deg)`;
 
-    // 1. วาดอวกาศ + เนบิวลา
+    // โลโก้โปร่งแสงเต็มจอขยับตามเบสเบาๆ
+    if (bgLogo) {{
+      bgLogo.style.transform = `scale(${{(1 + bassVal * 0.04).toFixed(3)}})`;
+      bgLogo.style.opacity = (0.13 + bassVal * 0.09).toFixed(2);
+    }}
+
+    // 1. วาดกลุ่มดาว 3 มิติ (ใสโปร่งเพื่อให้เห็นโลโก้ฉากหลัง)
     const sw = window.innerWidth, sh = window.innerHeight;
-    sCtx.fillStyle = '#02030c';
-    sCtx.fillRect(0, 0, sw, sh);
-    const neb = sCtx.createRadialGradient(sw * 0.5, sh * 0.42, 10, sw * 0.5, sh * 0.42, sw * 0.8);
-    neb.addColorStop(0, 'rgba(88, 28, 135, 0.35)');
-    neb.addColorStop(0.5, 'rgba(14, 116, 144, 0.18)');
-    neb.addColorStop(1, 'rgba(2, 3, 12, 0)');
-    sCtx.fillStyle = neb;
-    sCtx.fillRect(0, 0, sw, sh);
+    sCtx.clearRect(0, 0, sw, sh);
 
-    const speed = 1.2 + bassVal * 6.5;
+    const speed = 1.4 + bassVal * 7.5;
     for (let i = 0; i < stars.length; i++) {{
       const s = stars[i];
       s.z -= speed;
@@ -994,48 +1105,81 @@ html_code = f"""
         s.y = (Math.random() - 0.5) * 1200;
         s.z = 1000;
       }}
-      const k = 260 / s.z;
+      const k = 270 / s.z;
       const px = s.x * k + sw / 2;
       const py = s.y * k + sh * 0.42;
       if (px >= 0 && px <= sw && py >= 0 && py <= sh) {{
         sCtx.fillStyle = s.c;
-        sCtx.globalAlpha = Math.min(1, 1.1 - s.z / 1000);
+        sCtx.globalAlpha = Math.min(1, 1.15 - s.z / 1000);
         sCtx.beginPath();
-        sCtx.arc(px, py, Math.max(0.7, (1 - s.z / 1000) * 2.5), 0, Math.PI * 2);
+        sCtx.arc(px, py, Math.max(0.8, (1 - s.z / 1000) * 2.8), 0, Math.PI * 2);
         sCtx.fill();
       }}
     }}
     sCtx.globalAlpha = 1;
 
-    // 2. วาดกราฟแท่งสีรุ้งด้านบน (ช่วงแรงพุ่งตรงกลาง)
+    // 2. วาดกราฟแท่งสีรุ้งด้านบน (เด้งพุ่งต่างระดับชัดเจน + Peak Cap สีขาว)
     const tw = topCanvas.getBoundingClientRect().width;
     const th = topCanvas.getBoundingClientRect().height;
     tCtx.clearRect(0, 0, tw, th);
     const bars = 48;
     const gap = 2;
     const bw = (tw - gap * (bars - 1)) / bars;
+
     for (let i = 0; i < bars; i++) {{
       const distFromMid = Math.abs(i - bars / 2);
-      const bin = Math.min(60, Math.floor(distFromMid * 1.6));
-      const v = analyser ? (dataArray[bin] / 255) : 0.06;
-      const bh = Math.max(3, v * (th - 6));
-      const hue = 185 + (i / bars) * 195; // ฟ้า -> ม่วง -> ชมพู -> ส้ม -> เหลือง
+      const bin = Math.min(68, Math.floor(distFromMid * 2.2));
+      const raw = analyser ? (dataArray[bin] / 255) : 0.05;
+      // ยกกำลัง 2.3 เพื่อให้แท่งที่ดังพุ่งสูงปรี๊ด แท่งที่เบาต่ำลงชัดเจน
+      const contrast = Math.pow(raw, 2.3) * (1.25 - (distFromMid / (bars / 2)) * 0.35);
+      const bh = Math.min(th - 6, Math.max(3, contrast * (th * 1.15)));
+
+      const hue = 185 + (i / bars) * 195;
       tCtx.fillStyle = `hsl(${{hue % 360}}, 100%, 60%)`;
       tCtx.fillRect(i * (bw + gap), th - bh, bw, bh);
+
+      // จุด Peak Cap สีขาวลอยตก
+      if (bh > topPeaks[i]) {{
+        topPeaks[i] = bh;
+      }} else {{
+        topPeaks[i] = Math.max(0, topPeaks[i] - 1.4);
+      }}
+      tCtx.fillStyle = '#ffffff';
+      tCtx.fillRect(i * (bw + gap), th - topPeaks[i] - 3, bw, 2);
     }}
 
-    // 3. วาดกราฟวงกลมพุ่งรอบโลโก้
+    // 3. วาดกราฟวงกลมพุ่งรอบโลโก้ + คลื่น Bass Shockwave
     const rw = radialCanvas.getBoundingClientRect().width;
     const rh = radialCanvas.getBoundingClientRect().height;
     rCtx.clearRect(0, 0, rw, rh);
     const cx = rw / 2, cy = rh / 2;
-    const baseR = Math.min(rw, rh) * 0.30;
-    const rays = 72;
+    const minDim = Math.min(rw, rh);
+    const baseR = minDim * 0.29;
+
+    // วาด Shockwave แผ่ออก
+    for (let i = shockwaves.length - 1; i >= 0; i--) {{
+      const w = shockwaves[i];
+      w.r += 0.015;
+      w.alpha -= 0.035;
+      if (w.alpha <= 0) {{
+        shockwaves.splice(i, 1);
+        continue;
+      }}
+      rCtx.strokeStyle = `rgba(0, 240, 255, ${{w.alpha.toFixed(2)}})`;
+      rCtx.lineWidth = 2;
+      rCtx.beginPath();
+      rCtx.arc(cx, cy, minDim * w.r, 0, Math.PI * 2);
+      rCtx.stroke();
+    }}
+
+    // แท่งวงกลมแบบพุ่งต่างระดับ
+    const rays = 64;
     for (let i = 0; i < rays; i++) {{
       const angle = (i / rays) * Math.PI * 2 - Math.PI / 2;
-      const bin = Math.floor((Math.abs(i - rays / 2) / (rays / 2)) * 42);
-      const v = analyser ? (dataArray[bin] / 255) : 0.06;
-      const len = 4 + v * (Math.min(rw, rh) * 0.19);
+      const bin = (i * 2) % 56;
+      const raw = analyser ? (dataArray[bin] / 255) : 0.05;
+      const spiky = Math.pow(raw, 2.2);
+      const len = 3 + spiky * (minDim * 0.22);
 
       const x1 = cx + Math.cos(angle) * baseR;
       const y1 = cy + Math.sin(angle) * baseR;
@@ -1045,6 +1189,7 @@ html_code = f"""
       const hue = 150 + (i / rays) * 230;
       rCtx.strokeStyle = `hsl(${{hue % 360}}, 100%, 60%)`;
       rCtx.lineWidth = 2.4;
+      rCtx.lineCap = 'round';
       rCtx.beginPath();
       rCtx.moveTo(x1, y1);
       rCtx.lineTo(x2, y2);
