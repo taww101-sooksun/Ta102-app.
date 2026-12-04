@@ -1,9 +1,10 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import os
+import re
 import base64
 import json
-import mimetypes
+import urllib.parse
 
 st.set_page_config(
     page_title="Pro Audio Player",
@@ -12,20 +13,14 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# ซ่อนแถบเมนูและขอบบนของ Streamlit เพื่อให้แคปหน้าจอสวยๆ
 st.markdown("""
     <style>
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
         header {visibility: hidden;}
-        .stApp {
-            background-color: #07090e;
-        }
+        .stApp { background-color: #07090e; }
         .block-container {
-            padding-top: 0.5rem;
-            padding-bottom: 0.5rem;
-            padding-left: 0.5rem;
-            padding-right: 0.5rem;
+            padding: 0.5rem;
             max-width: 520px;
         }
     </style>
@@ -33,11 +28,35 @@ st.markdown("""
 
 AUDIO_EXTS = (".mp3", ".wav", ".m4a", ".ogg", ".flac")
 
-@st.cache_data(show_spinner="กำลังโหลดไฟล์เพลงจากหน้าหลัก...")
-def load_assets():
+def get_github_raw_base(base_dir):
+    """อ่านชื่อ GitHub Repo และ Branch จากโฟลเดอร์ .git อัตโนมัติ"""
+    git_config = os.path.join(base_dir, ".git", "config")
+    git_head = os.path.join(base_dir, ".git", "HEAD")
+    if not os.path.exists(git_config):
+        return None
+
+    with open(git_config, "r", encoding="utf-8", errors="ignore") as f:
+        content = f.read()
+
+    match = re.search(r"github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?\s", content)
+    if not match:
+        return None
+    owner, repo = match.group(1), match.group(2)
+
+    branch = "main"
+    if os.path.exists(git_head):
+        with open(git_head, "r", encoding="utf-8", errors="ignore") as f:
+            head = f.read().strip()
+            if "refs/heads/" in head:
+                branch = head.split("refs/heads/")[-1].strip()
+
+    return f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/"
+
+@st.cache_data
+def load_playlist():
     base_dir = os.path.dirname(os.path.abspath(__file__))
 
-    # โหลด logo1.jpg
+    # โหลด logo1.jpg (ไฟล์เดียวเล็กๆ ไม่กินแรม)
     logo_data_uri = ""
     logo_path = os.path.join(base_dir, "logo1.jpg")
     if os.path.exists(logo_path):
@@ -45,29 +64,34 @@ def load_assets():
             b64 = base64.b64encode(f.read()).decode("utf-8")
             logo_data_uri = f"data:image/jpeg;base64,{b64}"
 
-    # สแกนไฟล์เพลงทั้งหมดในโฟลเดอร์เดียวกับ .py
+    raw_base = get_github_raw_base(base_dir)
     tracks = []
+
     for filename in sorted(os.listdir(base_dir)):
         if filename.lower().endswith(AUDIO_EXTS):
             filepath = os.path.join(base_dir, filename)
             if os.path.isfile(filepath):
-                mime, _ = mimetypes.guess_type(filepath)
-                if not mime:
-                    mime = "audio/mpeg"
-                with open(filepath, "rb") as f:
-                    b64 = base64.b64encode(f.read()).decode("utf-8")
+                if raw_base:
+                    encoded_name = urllib.parse.quote(filename)
+                    src_url = raw_base + encoded_name
+                else:
+                    src_url = ""
                 tracks.append({
                     "name": os.path.splitext(filename)[0],
                     "file": filename,
-                    "src": f"data:{mime};base64,{b64}"
+                    "src": src_url
                 })
 
-    return logo_data_uri, tracks
+    return logo_data_uri, tracks, raw_base
 
-logo_uri, tracks = load_assets()
+logo_uri, tracks, raw_base = load_playlist()
 
 if not tracks:
-    st.error("ยังไม่พบไฟล์เพลง (.mp3, .wav, .m4a, .ogg) ในโฟลเดอร์เดียวกับไฟล์ .py นี้ครับ ลองอัปโหลดเพลงขึ้น GitHub หน้าหลักแล้วรีเฟรชดูนะ")
+    st.error("ยังไม่พบไฟล์เพลง (.mp3, .wav, .m4a, .ogg) ในหน้าหลักเดียวกับไฟล์ .py ครับ")
+    st.stop()
+
+if not raw_base:
+    st.error("ไม่สามารถอ่านข้อมูล GitHub Repo ได้ กรุณารันบน Streamlit Cloud ที่เชื่อมกับ GitHub Public Repo ครับ")
     st.stop()
 
 tracks_json = json.dumps(tracks, ensure_ascii=False)
@@ -104,8 +128,6 @@ html_code = f"""
     border-radius: 24px;
     padding: 22px 18px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 25px rgba(0, 240, 255, 0.08);
-    position: relative;
-    overflow: hidden;
   }}
 
   .top-badge {{
@@ -139,13 +161,11 @@ html_code = f"""
     box-shadow: 0 0 8px #39ff14;
   }}
 
-  /* โลโก้ + วงแหวนเด้งตามเบส */
   .logo-stage {{
     display: flex;
     justify-content: center;
     align-items: center;
     margin: 6px 0 18px 0;
-    position: relative;
   }}
 
   .logo-ring {{
@@ -204,7 +224,6 @@ html_code = f"""
     color: #7d8da8;
   }}
 
-  /* พื้นที่กราฟเสียงพุ่งๆ */
   .viz-box {{
     width: 100%;
     height: 120px;
@@ -213,7 +232,6 @@ html_code = f"""
     border-radius: 14px;
     margin-bottom: 16px;
     overflow: hidden;
-    position: relative;
   }}
 
   canvas#visualizer {{
@@ -222,10 +240,7 @@ html_code = f"""
     display: block;
   }}
 
-  /* แถบเวลา */
-  .progress-wrap {{
-    margin-bottom: 16px;
-  }}
+  .progress-wrap {{ margin-bottom: 16px; }}
 
   input[type="range"] {{
     -webkit-appearance: none;
@@ -256,7 +271,6 @@ html_code = f"""
     font-variant-numeric: tabular-nums;
   }}
 
-  /* ปุ่มควบคุม */
   .controls {{
     display: flex;
     justify-content: center;
@@ -277,12 +291,6 @@ html_code = f"""
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s ease;
-  }}
-
-  .btn:hover {{
-    background: #222c42;
-    border-color: rgba(0, 240, 255, 0.4);
   }}
 
   .btn.active {{
@@ -302,12 +310,6 @@ html_code = f"""
     box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
   }}
 
-  .btn-play:hover {{
-    transform: scale(1.05);
-    background: linear-gradient(135deg, #52ff33, #33f3ff);
-  }}
-
-  /* แผงปรับแต่งเสียง DSP จริง */
   .dsp-panel {{
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
@@ -341,7 +343,6 @@ html_code = f"""
     padding: 6px 4px;
     border-radius: 8px;
     cursor: pointer;
-    transition: all 0.15s;
   }}
 
   .preset-btn.active {{
@@ -375,7 +376,6 @@ html_code = f"""
     font-weight: 600;
   }}
 
-  /* รายการเพลง */
   .playlist-header {{
     font-size: 12px;
     color: #8a9ab5;
@@ -403,11 +403,6 @@ html_code = f"""
     display: flex;
     align-items: center;
     justify-content: space-between;
-    transition: background 0.15s;
-  }}
-
-  .playlist li:hover {{
-    background: rgba(255,255,255,0.06);
   }}
 
   .playlist li.playing {{
@@ -444,12 +439,10 @@ html_code = f"""
     <div class="track-sub" id="trackSub">Auto-Play Continuous</div>
   </div>
 
-  <!-- กราฟเสียงพุ่งๆ -->
   <div class="viz-box">
     <canvas id="visualizer"></canvas>
   </div>
 
-  <!-- แถบเวลา -->
   <div class="progress-wrap">
     <input type="range" id="seekBar" value="0" min="0" max="100" step="0.1">
     <div class="time-row">
@@ -458,7 +451,6 @@ html_code = f"""
     </div>
   </div>
 
-  <!-- ปุ่มควบคุม -->
   <div class="controls">
     <button class="btn" id="shuffleBtn" title="สุ่มเพลง">🔀</button>
     <button class="btn" id="prevBtn" title="เพลงก่อนหน้า">⏮</button>
@@ -467,7 +459,6 @@ html_code = f"""
     <button class="btn" id="loopBtn" title="วนซ้ำเพลงนี้">🔁</button>
   </div>
 
-  <!-- ระบบปรับเสียง EQ จริง -->
   <div class="dsp-panel">
     <div class="dsp-header">
       <span>🎚️ ปรับแต่งเสียง (Web Audio DSP)</span>
@@ -495,14 +486,13 @@ html_code = f"""
     </div>
   </div>
 
-  <!-- รายการเพลง -->
   <div class="playlist-header">
     <span>รายการเพลงทั้งหมด</span>
     <span id="trackCount">0 เพลง</span>
   </div>
   <ul class="playlist" id="playlist"></ul>
 
-  <audio id="audioEl" preload="auto"></audio>
+  <audio id="audioEl" crossorigin="anonymous" preload="metadata"></audio>
 </div>
 
 <script>
@@ -539,7 +529,6 @@ html_code = f"""
   let isSeeking = false;
   let compEnabled = true;
 
-  // Web Audio API Nodes
   let audioCtx = null;
   let sourceNode = null;
   let bassFilter = null;
@@ -550,7 +539,6 @@ html_code = f"""
   let dataArray = null;
   let peaks = [];
 
-  // ตั้งค่าความละเอียด Canvas ให้คมชัดเวลาแคปหน้าจอบนมือถือ
   function resizeCanvas() {{
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
@@ -568,10 +556,8 @@ html_code = f"""
     }}
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AudioContext();
-
     sourceNode = audioCtx.createMediaElementSource(audio);
 
-    // 3-Band EQ จริง
     bassFilter = audioCtx.createBiquadFilter();
     bassFilter.type = 'lowshelf';
     bassFilter.frequency.value = 100;
@@ -588,7 +574,6 @@ html_code = f"""
     trebleFilter.frequency.value = 4500;
     trebleFilter.gain.value = parseFloat(trebleSlider.value);
 
-    // Dynamics Compressor คุมเสียงแน่น ไม่แตกเมื่อดันเบส
     compressor = audioCtx.createDynamicsCompressor();
     compressor.threshold.value = -16;
     compressor.knee.value = 18;
@@ -596,7 +581,6 @@ html_code = f"""
     compressor.attack.value = 0.005;
     compressor.release.value = 0.15;
 
-    // Analyser สำหรับกราฟสเปกตรัม
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.78;
@@ -650,6 +634,7 @@ html_code = f"""
   function loadTrack(index, autoPlay = true) {{
     currentIndex = (index + tracks.length) % tracks.length;
     const t = tracks[currentIndex];
+    audio.crossOrigin = "anonymous";
     audio.src = t.src;
     trackTitle.textContent = t.name;
     trackSub.textContent = `เพลงที่ ${{currentIndex + 1}} / ${{tracks.length}} • เล่นต่อเนื่องอัตโนมัติ`;
@@ -678,7 +663,6 @@ html_code = f"""
     }}
   }}
 
-  // ปุ่มควบคุม
   playBtn.addEventListener('click', () => {{
     initAudioEngine();
     if (audio.paused) {{
@@ -704,11 +688,8 @@ html_code = f"""
   audio.addEventListener('play', () => playBtn.textContent = '⏸');
   audio.addEventListener('pause', () => playBtn.textContent = '▶');
 
-  // จบเพลงแล้วเล่นเพลงถัดไปอัตโนมัติทันที (ถ้าไม่ได้เปิดวนซ้ำเพลงเดิม)
   audio.addEventListener('ended', () => {{
-    if (!audio.loop) {{
-      nextTrack();
-    }}
+    if (!audio.loop) nextTrack();
   }});
 
   audio.addEventListener('loadedmetadata', () => {{
@@ -731,7 +712,6 @@ html_code = f"""
     isSeeking = false;
   }});
 
-  // อัปเดตค่า EQ
   function updateEQUI() {{
     const b = parseFloat(bassSlider.value);
     const m = parseFloat(midSlider.value);
@@ -779,7 +759,6 @@ html_code = f"""
     connectGraph();
   }});
 
-  // วาดกราฟสเปกตรัมพุ่งๆ + จุด Peak ลอยตก
   function drawVisualizer() {{
     requestAnimationFrame(drawVisualizer);
 
@@ -790,7 +769,6 @@ html_code = f"""
     if (!analyser) return;
     analyser.getByteFrequencyData(dataArray);
 
-    // ดึงย่านเบสไปขับวงแหวนรอบโลโก้
     let bassSum = 0;
     for (let i = 0; i < 6; i++) bassSum += dataArray[i];
     const bassAvg = bassSum / 6;
@@ -799,7 +777,6 @@ html_code = f"""
     logoRing.style.transform = `scale(${{scale.toFixed(3)}})`;
     logoRing.style.boxShadow = `0 0 ${{glow.toFixed(0)}}px rgba(0, 240, 255, 0.55)`;
 
-    // ใช้ 44 แท่งแรก (ช่วงความถี่ดนตรีที่ขยับสวยสุด)
     const barCount = 44;
     const gap = 3;
     const barWidth = (w - gap * (barCount - 1)) / barCount;
@@ -812,7 +789,6 @@ html_code = f"""
       const x = i * (barWidth + gap);
       const y = h - barH;
 
-      // ไล่สีนีออนจากเขียว -> ฟ้า -> น้ำเงิน
       const grad = ctx.createLinearGradient(0, h, 0, 0);
       grad.addColorStop(0, '#0066ff');
       grad.addColorStop(0.55, '#00f0ff');
@@ -823,7 +799,6 @@ html_code = f"""
       ctx.roundRect(x, y, barWidth, barH, [3, 3, 0, 0]);
       ctx.fill();
 
-      // จุด Peak ยอดกราฟ
       if (barH > peaks[i]) {{
         peaks[i] = barH;
       }} else {{
@@ -835,13 +810,7 @@ html_code = f"""
     }}
   }}
 
-  // โหลดเพลงแรกเตรียมไว้เลย (และลองสั่งเล่นอัตโนมัติเผื่อเบราว์เซอร์อนุญาต)
   loadTrack(0, false);
-  audio.play().then(() => {{
-    initAudioEngine();
-  }}).catch(() => {{
-    // เบราว์เซอร์บล็อก Autoplay ก่อนแตะจอครั้งแรก รอผู้ใช้กดปุ่มเล่น 1 ครั้ง
-  }});
 </script>
 </body>
 </html>
